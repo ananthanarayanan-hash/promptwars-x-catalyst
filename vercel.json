@@ -1,0 +1,7 @@
+{
+  "buildCommand": "cd elderly-care-platform && npm install && npm run build",
+  "outputDirectory": "elderly-care-platform/dist",
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

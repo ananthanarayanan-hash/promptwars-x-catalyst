@@ -1,0 +1,8 @@
+{
+  "name": "elder-care-form-root",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "build": "cd elderly-care-platform && npm install && npm run build"
+  }
+}
