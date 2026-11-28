@@ -6,37 +6,31 @@ import SeniorMode from './components/senior/SeniorMode';
 import CaretakerDashboard from './components/caretaker/CaretakerDashboard';
 import EmailOutboxModal from './components/caretaker/EmailOutboxModal';
 import EmergencyModal from './components/common/EmergencyModal';
-import ProfileModal from './components/common/ProfileModal';
 
 export default function App() {
-  const { currentRole } = useApp();
+  const { currentUser } = useApp();
 
-  // If no active session, show PIN Login screen
-  if (!currentRole) {
-    return (
-      <>
-        <LoginScreen />
-        <ProfileModal />
-      </>
-    );
+  // If no active session, show Login screen
+  if (!currentUser) {
+    return <LoginScreen />;
   }
 
+  // Full-viewport (100vw × 100vh, overflow-hidden on desktop) layout
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+    <div className="h-screen w-screen overflow-hidden bg-slate-950 flex flex-col font-sans select-none">
       <Header />
 
-      <div className="flex-1">
-        {currentRole === 'elderly' ? (
+      <main className="flex-1 w-full overflow-hidden">
+        {currentUser.role === 'elderly' ? (
           <SeniorMode />
         ) : (
           <CaretakerDashboard />
         )}
-      </div>
+      </main>
 
-      {/* Global Interactive Drawers & Modals */}
+      {/* Global Interactive Modals */}
       <EmailOutboxModal />
       <EmergencyModal />
-      <ProfileModal />
     </div>
   );
 }

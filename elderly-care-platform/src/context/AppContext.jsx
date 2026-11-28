@@ -1,12 +1,12 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { INITIAL_DATA } from '../data/initialData';
+import { generateRandomPatient, GLOBAL_PATIENT_CASES } from '../data/randomPatientGenerator';
 
 const AppContext = createContext(null);
 
-const STORAGE_KEY = 'ELDER_CARE_FORM_V2';
+const STORAGE_KEY = 'ELDER_CARE_FORM_V4';
 
 export function AppProvider({ children }) {
-  // Load state from localStorage or fallback to clean Western defaults
   const [data, setData] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -19,16 +19,15 @@ export function AppProvider({ children }) {
     return INITIAL_DATA;
   });
 
-  // REQUIREMENT: Always open directly on the Login Page on initial load
-  const [currentRole, setCurrentRole] = useState(null); // 'elderly' | 'caretaker' | 'family' | null
+  // REQUIREMENT: Open directly on Login Page on initial load (null)
+  const [currentUser, setCurrentUser] = useState(null); // { role, name, email } | null
+  const [isJudgeMode, setIsJudgeMode] = useState(false);
+  const [judgeCaseIndex, setJudgeCaseIndex] = useState(0);
 
-  // Global drawer state for Outbox / Email log
+  // Global drawer state for Email Alert Outbox
   const [isOutboxOpen, setIsOutboxOpen] = useState(false);
 
-  // Global profile & diagnosis edit modal
-  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
-
-  // Global toast / notification for simulated events
+  // Toast / visual notification banner
   const [activeToast, setActiveToast] = useState(null);
 
   // Emergency SOS Modal
@@ -66,15 +65,155 @@ export function AppProvider({ children }) {
     }
   };
 
-  // Dynamic Name Updaters
-  const updateNames = (patientName, caretakerName, familyName) => {
+  // Authentication: Name + Email only (NO PASSWORDS, NO PINS)
+  const loginUser = (role, name, email) => {
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+
+    setIsJudgeMode(false);
+    setCurrentUser({
+      role,
+      name: trimmedName,
+      email: trimmedEmail
+    });
+
+    if (role === 'elderly') {
+      setData(prev => ({
+        ...prev,
+        patient: {
+          ...prev.patient,
+          name: trimmedName,
+          email: trimmedEmail
+        }
+      }));
+    } else if (role === 'caretaker') {
+      setData(prev => {
+        const contacts = [...prev.patient.emergencyContacts];
+        if (contacts[0]) {
+          contacts[0] = { ...contacts[0], name: trimmedName, email: trimmedEmail };
+        }
+        return {
+          ...prev,
+          patient: {
+            ...prev.patient,
+            emergencyContacts: contacts
+          }
+        };
+      });
+    } else if (role === 'family') {
+      setData(prev => {
+        const contacts = [...prev.patient.emergencyContacts];
+        if (contacts[1]) {
+          contacts[1] = { ...contacts[1], name: trimmedName, email: trimmedEmail };
+        }
+        return {
+          ...prev,
+          patient: {
+            ...prev.patient,
+            emergencyContacts: contacts
+          }
+        };
+      });
+    }
+
+    showToast('Authenticated', `Signed in as ${trimmedName} (${role.toUpperCase()})`, 'success');
+  };
+
+  // Launch Judge Mode
+  const launchJudgeMode = (targetRole = 'elderly') => {
+    setIsJudgeMode(true);
+    let name = data.patient.name;
+    let email = data.patient.email || 'patient@carenet.org';
+
+    if (targetRole === 'caretaker') {
+      name = data.patient.emergencyContacts[0]?.name || 'Sarah Jenkins, RN';
+      email = data.patient.emergencyContacts[0]?.email || 'sarah.jenkins@massgeneralbrigham.org';
+    } else if (targetRole === 'family') {
+      name = data.patient.emergencyContacts[1]?.name || 'David Pendelton';
+      email = data.patient.emergencyContacts[1]?.email || 'david.pendelton@techcorp.io';
+    }
+
+    setCurrentUser({
+      role: targetRole,
+      name,
+      email
+    });
+
+    showToast('Judge Mode Active', `Launched into ${targetRole.toUpperCase()} view with global case simulation`, 'info');
+  };
+
+  // Generate New Random Case ONLY FOR JUDGE MODE
+  const generateNewRandomJudgeCase = () => {
+    const nextIdx = (judgeCaseIndex + 1) % GLOBAL_PATIENT_CASES.length;
+    setJudgeCaseIndex(nextIdx);
+    const generated = generateRandomPatient(nextIdx);
+
+    setData(prev => ({
+      ...prev,
+      ...generated
+    }));
+
+    // Update current user if in patient/staff view to match the generated case
+    if (currentUser?.role === 'elderly') {
+      setCurrentUser(prev => ({
+        ...prev,
+        name: generated.patient.name,
+        email: `${generated.patient.name.toLowerCase().replace(/[^a-z]/g, '')}@carenet.org`
+      }));
+    } else if (currentUser?.role === 'caretaker') {
+      setCurrentUser(prev => ({
+        ...prev,
+        name: generated.patient.emergencyContacts[0]?.name,
+        email: generated.patient.emergencyContacts[0]?.email
+      }));
+    } else if (currentUser?.role === 'family') {
+      setCurrentUser(prev => ({
+        ...prev,
+        name: generated.patient.emergencyContacts[1]?.name,
+        email: generated.patient.emergencyContacts[1]?.email
+      }));
+    }
+
+    showToast(
+      'New Case Loaded',
+      `${generated.patient.name} (${generated.patient.origin} - ${generated.patient.conditions.join(', ')})`,
+      'success'
+    );
+  };
+
+  const logoutUser = () => {
+    setCurrentUser(null);
+    setIsJudgeMode(false);
+    showToast('Logged Out', 'Returned to Elder Care Form Clinical Login Portal', 'info');
+  };
+
+  // Staff-Only Patient Registration (STRICTLY MANUAL: NO RANDOM GENERATORS IN STAFF FLOW)
+  const registerPatientByStaff = ({ patientName, patientEmail, familyEmail, conditions }) => {
+    const conditionsArr = typeof conditions === 'string'
+      ? conditions.split(',').map(s => s.trim()).filter(Boolean)
+      : conditions;
+
+    const nowTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const staffName = currentUser?.name || data.patient.emergencyContacts[0]?.name || "Staff Nurse";
+    const staffEmail = currentUser?.email || data.patient.emergencyContacts[0]?.email || "staff@massgeneralbrigham.org";
+
+    const welcomeEmail = {
+      id: 'mail-' + Date.now(),
+      recipient: `${familyEmail}`,
+      subject: `[Elder Care Form] Patient Registration Confirmation: ${patientName}`,
+      timestamp: `Today at ${nowTimeStr}`,
+      category: "REPORT",
+      urgency: "INFO",
+      bodyHtml: `Official Clinical Registration Notice:\n• Patient: ${patientName} (${patientEmail})\n• Clinical Staff In-Charge: ${staffName} (${staffEmail})\n• Diagnosed Conditions: ${conditionsArr.join(', ')}\n• Email-Exclusive Alert Subscription: ACTIVE.\nReal-time alerts will route to ${staffEmail} and ${familyEmail}.`
+    };
+
     setData(prev => {
-      const updatedContacts = [...prev.patient.emergencyContacts];
-      if (updatedContacts[0]) {
-        updatedContacts[0] = { ...updatedContacts[0], name: caretakerName };
+      const contacts = [...prev.patient.emergencyContacts];
+      if (contacts[0]) {
+        contacts[0] = { ...contacts[0], name: staffName, email: staffEmail };
       }
-      if (updatedContacts[1]) {
-        updatedContacts[1] = { ...updatedContacts[1], name: familyName };
+      if (contacts[1]) {
+        contacts[1] = { ...contacts[1], email: familyEmail };
       }
 
       return {
@@ -82,50 +221,15 @@ export function AppProvider({ children }) {
         patient: {
           ...prev.patient,
           name: patientName,
-          emergencyContacts: updatedContacts
-        }
+          email: patientEmail,
+          conditions: conditionsArr,
+          emergencyContacts: contacts
+        },
+        emailOutbox: [welcomeEmail, ...prev.emailOutbox]
       };
     });
-    showToast('Names Updated', `Saved: ${patientName} (Patient), ${caretakerName} (Caretaker), ${familyName} (Family)`, 'success');
-  };
 
-  // Dynamic Diagnosis & Condition Updaters
-  const addDiagnosisCondition = (newCondition) => {
-    if (!newCondition || !newCondition.trim()) return;
-    const trimmed = newCondition.trim();
-    setData(prev => {
-      if (prev.patient.conditions.includes(trimmed)) return prev;
-      return {
-        ...prev,
-        patient: {
-          ...prev.patient,
-          conditions: [...prev.patient.conditions, trimmed]
-        }
-      };
-    });
-    showToast('Diagnosis Added', `Added "${trimmed}" to medical profile`, 'success');
-  };
-
-  const removeDiagnosisCondition = (conditionToRemove) => {
-    setData(prev => ({
-      ...prev,
-      patient: {
-        ...prev.patient,
-        conditions: prev.patient.conditions.filter(c => c !== conditionToRemove)
-      }
-    }));
-    showToast('Diagnosis Removed', `Removed "${conditionToRemove}"`, 'info');
-  };
-
-  const updateDiagnosisConditions = (newConditionsList) => {
-    setData(prev => ({
-      ...prev,
-      patient: {
-        ...prev.patient,
-        conditions: newConditionsList
-      }
-    }));
-    showToast('Medical Profile Updated', `Active diagnoses synchronized`, 'success');
+    showToast('Patient Registered', `Intake recorded for ${patientName}`, 'success');
   };
 
   // Mark Dose Status (taken | missed | upcoming)
@@ -135,8 +239,8 @@ export function AppProvider({ children }) {
 
     setData(prev => {
       const patientName = prev.patient.name;
-      const caretaker = prev.patient.emergencyContacts[0] || { name: 'Sarah Jenkins', email: 'caretaker@carenet.org' };
-      const family = prev.patient.emergencyContacts[1] || { name: 'David Pendelton', email: 'family@carenet.org' };
+      const staffContact = prev.patient.emergencyContacts[0] || { name: 'Clinical Staff', email: 'staff@carenet.org' };
+      const familyContact = prev.patient.emergencyContacts[1] || { name: 'Family Contact', email: 'family@carenet.org' };
 
       const updatedMeds = prev.medications.map(med => {
         if (med.id === medId) {
@@ -153,28 +257,28 @@ export function AppProvider({ children }) {
         return med;
       });
 
-      // Automated Email Alert Trigger
+      // Email-Exclusive Alert System
       let newEmails = [...prev.emailOutbox];
       if (updatedMed) {
         if (status === 'taken') {
           newEmails.unshift({
             id: 'mail-' + Date.now(),
-            recipient: `${caretaker.name} <${caretaker.email}>`,
+            recipient: `${staffContact.email}`,
             subject: `[Elder Care Form] Dose Confirmed: ${updatedMed.name} (${nowTimeStr})`,
             timestamp: `Today at ${nowTimeStr}`,
             category: "DOSE_LOGGED",
             urgency: "SUCCESS",
-            bodyHtml: `${patientName} confirmed taking scheduled ${updatedMed.scheduledTime} dose of ${updatedMed.name} (${updatedMed.dosage}). Remaining organizer stock: ${updatedMed.stockLeft} doses.`
+            bodyHtml: `Patient: ${patientName}\nMedication: ${updatedMed.name} (${updatedMed.dosage})\nScheduled Slot: ${updatedMed.scheduledTime}\nStatus: CONFIRMED TAKEN (${nowTimeStr})\nRemaining Stock: ${updatedMed.stockLeft} doses.`
           });
         } else if (status === 'missed') {
           newEmails.unshift({
             id: 'mail-' + Date.now(),
-            recipient: `${caretaker.name} <${caretaker.email}>, ${family.name} <${family.email}>`,
-            subject: `[CRITICAL ALERT] Missed Dose: ${updatedMed.name} - ${patientName}`,
+            recipient: `${staffContact.email}, ${familyContact.email}`,
+            subject: `[CRITICAL MISSED DOSE ALERT] ${updatedMed.name} - ${patientName}`,
             timestamp: `Today at ${nowTimeStr}`,
             category: "MISSED_DOSE",
             urgency: "HIGH",
-            bodyHtml: `URGENT CARE ALERT: ${patientName} missed the scheduled ${updatedMed.scheduledTime} dose of ${updatedMed.name} (${updatedMed.genericName}). Automated notification dispatched to primary caregiver ${caretaker.name}.`
+            bodyHtml: `URGENT CARE ALERT:\n${patientName} missed the scheduled ${updatedMed.scheduledTime} dose of ${updatedMed.name} (${updatedMed.genericName}).\nAutomated notification dispatched to Registered Staff (${staffContact.email}) and Family Contact (${familyContact.email}).`
           });
         }
       }
@@ -190,7 +294,7 @@ export function AppProvider({ children }) {
       showToast('Dose Logged', `Marked ${updatedMed?.name || 'Medication'} as taken!`, 'success');
       speakText(`Marked ${updatedMed?.name || 'Medication'} as taken. Good job ${data.patient.name}!`);
     } else if (status === 'missed') {
-      showToast('Missed Dose Alert Sent', `Automated alert email sent to Caregiver ${data.patient.emergencyContacts[0]?.name}!`, 'danger');
+      showToast('Missed Dose Email Dispatched', `Alert dispatched to ${data.patient.emergencyContacts[0]?.email}!`, 'danger');
     }
   };
 
@@ -207,16 +311,17 @@ export function AppProvider({ children }) {
   const simulateUpcomingAlert = (medId) => {
     const med = data.medications.find(m => m.id === medId) || data.medications[0];
     const nowTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const caretaker = data.patient.emergencyContacts[0];
+    const staffContact = data.patient.emergencyContacts[0];
+    const familyContact = data.patient.emergencyContacts[1];
 
     const newMail = {
       id: 'mail-' + Date.now(),
-      recipient: `${data.patient.name} (SMS Alert), ${caretaker.name} <${caretaker.email}>`,
-      subject: `[Elder Care Form] Upcoming Dose: ${med.name} due in 30 minutes`,
+      recipient: `${staffContact?.email || 'staff@carenet.org'}, ${familyContact?.email || 'family@carenet.org'}`,
+      subject: `[Elder Care Form] Upcoming Dose Reminder: ${med.name} due in 30 minutes`,
       timestamp: `Today at ${nowTimeStr}`,
       category: "UPCOMING_ALERT",
       urgency: "INFO",
-      bodyHtml: `Friendly reminder: ${med.name} (${med.dosage}) is due at ${med.scheduledTime}. Patient Instructions: ${med.seniorInstructions}`
+      bodyHtml: `Upcoming Administration Reminder:\nPatient: ${data.patient.name}\nMedication: ${med.name} (${med.dosage})\nScheduled Slot: ${med.scheduledTime}\nInstructions: ${med.seniorInstructions}`
     };
 
     setData(prev => ({
@@ -224,23 +329,24 @@ export function AppProvider({ children }) {
       emailOutbox: [newMail, ...prev.emailOutbox]
     }));
 
-    showToast('Upcoming Reminder Triggered', `Notification dispatched for ${med.name}`, 'info');
+    showToast('Due Reminder Email Dispatched', `Alert sent to ${staffContact?.email}`, 'info');
     setIsOutboxOpen(true);
   };
 
   // Emergency SOS Trigger
   const triggerEmergencyAlert = () => {
     const nowTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const caretaker = data.patient.emergencyContacts[0];
+    const staff = data.patient.emergencyContacts[0] || { name: 'Clinical Staff', email: 'staff@massgeneralbrigham.org' };
+    const family = data.patient.emergencyContacts[1] || { name: 'Family Contact', email: 'family@carenet.org' };
 
     const emergencyMail = {
       id: 'mail-' + Date.now(),
-      recipient: `EMERGENCY DISPATCH: ${caretaker.name} <${caretaker.email}>, Regional EMS (911)`,
-      subject: `🚨 [CRITICAL SOS] ${data.patient.name} Activated Emergency Assistance!`,
+      recipient: `${staff.email}, ${family.email}, ems-dispatch@cityemergency.gov`,
+      subject: `🚨 [CRITICAL EMERGENCY SOS] ${data.patient.name} Requested Immediate Assistance!`,
       timestamp: `Today at ${nowTimeStr}`,
       category: "EMERGENCY_SOS",
       urgency: "CRITICAL",
-      bodyHtml: `EMERGENCY ALERT: ${data.patient.name} (${data.patient.age}) triggered the SOS button from residence at ${nowTimeStr}.\n• Primary Contact: ${caretaker.name} (${caretaker.phone})\n• Residence: ${data.patient.location}\n• Active Medical Profile: ${data.patient.conditions.join(', ')}.`
+      bodyHtml: `PRIORITY 1 CLINICAL SOS DISPATCH:\n• Patient: ${data.patient.name} (Age: ${data.patient.age})\n• Residence: ${data.patient.location}\n• Medical Conditions: ${data.patient.conditions.join(', ')}\n• Timestamp: ${nowTimeStr}\n• Notification Status: Dispatched to Registered Staff (${staff.email}) and Family (${family.email}).`
     };
 
     setData(prev => ({
@@ -248,8 +354,8 @@ export function AppProvider({ children }) {
       emailOutbox: [emergencyMail, ...prev.emailOutbox]
     }));
 
-    speakText(`Emergency alert has been sent to ${caretaker.name} and local dispatch. Help is being coordinated.`);
-    showToast('SOS Alert Sent!', `Emergency alert dispatched to ${caretaker.name} and Emergency EMS`, 'danger');
+    speakText(`Emergency alert email has been sent to medical staff and family contacts.`);
+    showToast('SOS Email Sent!', `High-priority dispatch email sent to ${staff.email}`, 'danger');
   };
 
   // Medication CRUD
@@ -317,11 +423,12 @@ export function AppProvider({ children }) {
     const apt = data.appointments.find(a => a.id === aptId);
     if (!apt) return;
     const nowTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const caretaker = data.patient.emergencyContacts[0];
+    const staff = data.patient.emergencyContacts[0];
+    const family = data.patient.emergencyContacts[1];
 
     const mail = {
       id: 'mail-' + Date.now(),
-      recipient: `${caretaker.name} <${caretaker.email}>`,
+      recipient: `${staff?.email || 'staff@carenet.org'}, ${family?.email || 'family@carenet.org'}`,
       subject: `[Elder Care Form] Clinic Consultation Reminder: ${apt.doctorName}`,
       timestamp: `Today at ${nowTimeStr}`,
       category: "APPOINTMENT",
@@ -333,26 +440,13 @@ export function AppProvider({ children }) {
       ...prev,
       emailOutbox: [mail, ...prev.emailOutbox]
     }));
-    showToast('Appointment Reminder Sent', `Email dispatched to ${caretaker.email}`, 'info');
+    showToast('Appointment Reminder Sent', `Email dispatched to ${staff?.email}`, 'info');
     setIsOutboxOpen(true);
   };
 
-  // Passcodes & Security
-  const updatePasscode = (role, newPin) => {
-    setData(prev => ({
-      ...prev,
-      passcodes: {
-        ...prev.passcodes,
-        [role]: newPin
-      }
-    }));
-    showToast('Passcode Updated', `${role.toUpperCase()} PIN updated to ${newPin}`, 'success');
-  };
-
-  // Reset to default sample data
   const resetToDefaults = () => {
     setData(INITIAL_DATA);
-    showToast('Data Restored', 'Reset to clean clinical sample data (Arthur Pendelton)', 'info');
+    showToast('Data Restored', 'Reset to clinical defaults', 'info');
   };
 
   // Real-time stats
@@ -366,27 +460,25 @@ export function AppProvider({ children }) {
     <AppContext.Provider
       value={{
         patient: data.patient,
-        passcodes: data.passcodes,
         medications: data.medications,
         appointments: data.appointments,
         emailOutbox: data.emailOutbox,
         weeklyAdherenceHistory: data.weeklyAdherenceHistory,
         aiInsights: data.aiInsights,
-        currentRole,
-        setCurrentRole,
+        currentUser,
+        isJudgeMode,
+        loginUser,
+        launchJudgeMode,
+        generateNewRandomJudgeCase,
+        logoutUser,
+        registerPatientByStaff,
         isOutboxOpen,
         setIsOutboxOpen,
-        isProfileModalOpen,
-        setIsProfileModalOpen,
         isEmergencyModalOpen,
         setIsEmergencyModalOpen,
         activeToast,
         showToast,
         speakText,
-        updateNames,
-        addDiagnosisCondition,
-        removeDiagnosisCondition,
-        updateDiagnosisConditions,
         markDose,
         simulateMissedDose,
         simulateUpcomingAlert,
@@ -398,7 +490,6 @@ export function AppProvider({ children }) {
         updateAppointment,
         deleteAppointment,
         sendAppointmentReminderEmail,
-        updatePasscode,
         resetToDefaults,
         stats: {
           total: totalDosesToday,

@@ -1,116 +1,89 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import {
-  Shield,
-  KeyRound,
-  UserCheck,
   HeartPulse,
   Stethoscope,
   Users,
-  AlertCircle,
+  Building2,
   ArrowRight,
   Sparkles,
   ClipboardCheck,
   CheckCircle2,
-  Building2,
-  Activity,
-  Edit3
+  Mail,
+  User,
+  PlusCircle,
+  Dices,
+  ShieldCheck,
+  Gavel
 } from 'lucide-react';
+import { GLOBAL_PATIENT_CASES } from '../data/randomPatientGenerator';
 
 export default function LoginScreen() {
   const {
-    passcodes,
-    setCurrentRole,
     patient,
-    setIsProfileModalOpen
+    loginUser,
+    launchJudgeMode,
+    generateNewRandomJudgeCase,
+    registerPatientByStaff
   } = useApp();
 
-  const [pin, setPin] = useState('');
-  const [selectedRole, setSelectedRole] = useState('elderly'); // 'elderly' | 'caretaker' | 'family'
-  const [errorMsg, setErrorMsg] = useState('');
-  const [isShaking, setIsShaking] = useState(false);
+  const [activeTab, setActiveTab] = useState('elderly'); // 'elderly' | 'family' | 'staff'
 
-  const caretakerName = patient.emergencyContacts[0]?.name || 'Sarah Jenkins';
-  const familyName = patient.emergencyContacts[1]?.name || 'David Pendelton';
+  // Patient Login Form
+  const [elderlyName, setElderlyName] = useState(patient.name || 'Arthur Pendelton');
+  const [elderlyEmail, setElderlyEmail] = useState(patient.email || 'arthur.pendelton@carenet.org');
 
-  const rolesConfig = [
-    {
-      id: 'elderly',
-      label: 'Patient / Senior View',
-      subtitle: `${patient.name} (${patient.age} yrs)`,
-      icon: HeartPulse,
-      demoPin: passcodes.elderly,
-      color: 'border-blue-600 bg-blue-50/50 text-blue-900',
-      activeBadge: 'bg-blue-600 text-white',
-      desc: 'Oversized typography, high contrast, 1-tap "Mark as Taken", audio readout & SOS assistance'
-    },
-    {
-      id: 'caretaker',
-      label: 'Caretaker Dashboard',
-      subtitle: `${caretakerName} (Primary Caregiver)`,
-      icon: Stethoscope,
-      demoPin: passcodes.caretaker,
-      color: 'border-emerald-600 bg-emerald-50/50 text-emerald-900',
-      activeBadge: 'bg-emerald-600 text-white',
-      desc: 'Clinical adherence tracking, schedule manager, appointments & automated email alert logs'
-    },
-    {
-      id: 'family',
-      label: 'Family Monitor View',
-      subtitle: `${familyName} (Remote Oversight)`,
-      icon: Users,
-      demoPin: passcodes.family,
-      color: 'border-purple-600 bg-purple-50/50 text-purple-900',
-      activeBadge: 'bg-purple-600 text-white',
-      desc: 'Remote weekly adherence digests, physician appointments, and real-time care alerts'
-    }
-  ];
+  // Family Login Form
+  const [familyName, setFamilyName] = useState(patient.emergencyContacts[1]?.name || 'David Pendelton');
+  const [familyEmail, setFamilyEmail] = useState(patient.emergencyContacts[1]?.email || 'david.pendelton@techcorp.io');
 
-  const handleKeyPress = (num) => {
-    if (pin.length < 4) {
-      const newPin = pin + num;
-      setPin(newPin);
-      setErrorMsg('');
+  // Staff Login Form
+  const [staffName, setStaffName] = useState(patient.emergencyContacts[0]?.name || 'Sarah Jenkins, RN');
+  const [staffEmail, setStaffEmail] = useState(patient.emergencyContacts[0]?.email || 'sarah.jenkins@massgeneralbrigham.org');
 
-      if (newPin.length === 4) {
-        verifyPin(newPin, selectedRole);
-      }
-    }
+  // Staff-Only Registration Mode Toggle & Form (MANUAL ONLY)
+  const [isStaffRegistering, setIsStaffRegistering] = useState(false);
+  const [regPatientName, setRegPatientName] = useState('');
+  const [regPatientEmail, setRegPatientEmail] = useState('');
+  const [regFamilyEmail, setRegFamilyEmail] = useState('');
+  const [regConditions, setRegConditions] = useState('');
+
+  const handleElderlySubmit = (e) => {
+    e.preventDefault();
+    if (!elderlyName || !elderlyEmail) return;
+    loginUser('elderly', elderlyName, elderlyEmail);
   };
 
-  const handleDelete = () => {
-    setPin(prev => prev.slice(0, -1));
-    setErrorMsg('');
+  const handleFamilySubmit = (e) => {
+    e.preventDefault();
+    if (!familyName || !familyEmail) return;
+    loginUser('family', familyName, familyEmail);
   };
 
-  const handleClear = () => {
-    setPin('');
-    setErrorMsg('');
+  const handleStaffLogin = (e) => {
+    e.preventDefault();
+    if (!staffName || !staffEmail) return;
+    loginUser('caretaker', staffName, staffEmail);
   };
 
-  const verifyPin = (enteredPin, role) => {
-    const targetPin = passcodes[role];
-    if (enteredPin === targetPin) {
-      setCurrentRole(role);
-    } else {
-      setIsShaking(true);
-      setErrorMsg(`Incorrect passcode for ${rolesConfig.find(r => r.id === role)?.label}. Demo passcode is ${targetPin}`);
-      setTimeout(() => {
-        setIsShaking(false);
-        setPin('');
-      }, 700);
-    }
-  };
-
-  const directQuickLogin = (role) => {
-    setCurrentRole(role);
+  const handleStaffRegister = (e) => {
+    e.preventDefault();
+    if (!regPatientName || !regPatientEmail || !regFamilyEmail || !regConditions) return;
+    registerPatientByStaff({
+      patientName: regPatientName,
+      patientEmail: regPatientEmail,
+      familyEmail: regFamilyEmail,
+      conditions: regConditions
+    });
+    // Log directly into staff dashboard with the authenticated staff credentials
+    loginUser('caretaker', staffName, staffEmail);
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 flex flex-col justify-center items-center p-4 sm:p-6 lg:p-8 text-slate-100">
+    <div className="min-h-screen bg-gradient-to-b from-slate-900 via-slate-800 to-slate-900 flex flex-col justify-center items-center p-3 sm:p-6 lg:p-8 text-slate-100">
       {/* Enterprise Western Clinical Portal Header */}
-      <div className="text-center mb-8 max-w-2xl">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-800 border border-slate-700 shadow-md mb-3">
+      <div className="text-center mb-5 max-w-2xl">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-800 border border-slate-700 shadow-md mb-2">
           <Building2 className="w-4 h-4 text-blue-400" />
           <span className="text-xs font-bold tracking-wider uppercase text-slate-300">
             Enterprise Clinical Health Gateway
@@ -119,229 +92,414 @@ export default function LoginScreen() {
         <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white flex items-center justify-center gap-3">
           <span className="text-blue-400">Elder Care Form</span>
         </h1>
-        <p className="text-slate-300 text-sm sm:text-base mt-2 font-medium">
-          Comprehensive Medication Adherence, Caregiver Oversight & Clinical Alert Portal
+        <p className="text-slate-300 text-xs sm:text-sm mt-1.5 font-medium">
+          Zero-Scroll Full-Viewport Architecture • Email-Exclusive Alerts • Staff Registration
         </p>
       </div>
 
-      <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left Side: Role Selector & Judge Quick-Start Guide */}
-        <div className="lg:col-span-7 space-y-6">
-          {/* Main Role Card */}
-          <div className="bg-slate-800/90 border border-slate-700/80 rounded-2xl p-6 sm:p-7 backdrop-blur shadow-2xl">
-            <div className="flex items-center justify-between mb-4 border-b border-slate-700/60 pb-3">
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <UserCheck className="w-5 h-5 text-blue-400" />
-                Select Portal Access Level
-              </h2>
-              <span className="text-xs font-mono bg-blue-900/60 text-blue-300 border border-blue-700 px-2.5 py-1 rounded-md">
-                4-Digit Passcode Protected
-              </span>
-            </div>
-
-            {/* Role Cards List */}
-            <div className="space-y-3">
-              {rolesConfig.map(role => {
-                const Icon = role.icon;
-                const isSelected = selectedRole === role.id;
-                return (
-                  <div
-                    key={role.id}
-                    onClick={() => {
-                      setSelectedRole(role.id);
-                      setPin('');
-                      setErrorMsg('');
-                    }}
-                    className={`cursor-pointer rounded-xl p-4 border-2 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                      isSelected
-                        ? 'border-blue-400 bg-slate-700/90 shadow-lg ring-2 ring-blue-500/20'
-                        : 'border-slate-700 bg-slate-800/60 hover:bg-slate-700/40 hover:border-slate-600'
-                    }`}
-                  >
-                    <div className="flex items-start gap-3.5">
-                      <div className={`p-2.5 rounded-xl ${isSelected ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'}`}>
-                        <Icon className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="font-bold text-base text-white">{role.label}</h3>
-                          <span className="text-xs px-2 py-0.5 rounded-md bg-slate-900 text-slate-300 font-mono border border-slate-700">
-                            PIN: <strong className="text-amber-400 font-bold">{role.demoPin}</strong>
-                          </span>
-                        </div>
-                        <p className="text-xs font-medium text-slate-400 mt-0.5">{role.subtitle}</p>
-                        <p className="text-xs text-slate-300 mt-1 leading-relaxed">{role.desc}</p>
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        directQuickLogin(role.id);
-                      }}
-                      className="self-end sm:self-center shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg bg-blue-600 hover:bg-blue-500 text-white transition-colors shadow-sm"
-                    >
-                      <span>1-Click Enter</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
+      <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Side: Three Distinct Role Login Tabs & Forms */}
+        <div className="lg:col-span-7 bg-slate-800/95 border border-slate-700/80 rounded-3xl p-5 sm:p-7 backdrop-blur shadow-2xl">
+          {/* Tab Selector Header */}
+          <div className="flex items-center justify-between border-b border-slate-700/60 pb-3.5 mb-5">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Select Portal Role:</span>
+            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-900/60 text-blue-300 border border-blue-700 flex items-center gap-1">
+              <ShieldCheck className="w-3.5 h-3.5" /> No Passcodes
+            </span>
           </div>
 
-          {/* Structured Judge & Evaluator Quick-Start Guide Panel */}
-          <div className="bg-gradient-to-br from-slate-800 to-slate-900 border-2 border-blue-900/60 rounded-2xl p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-700/60 pb-3">
-              <div className="flex items-center gap-2 text-blue-400 font-bold text-sm">
-                <ClipboardCheck className="w-5 h-5" />
-                <span>Judge & Evaluator Quick-Start Guide</span>
-              </div>
-              <span className="text-[11px] font-bold uppercase tracking-wider bg-blue-950 text-blue-300 border border-blue-800 px-2.5 py-0.5 rounded-full">
-                Interactive Evaluation
-              </span>
-            </div>
+          <div className="grid grid-cols-3 gap-2 p-1.5 bg-slate-900/80 rounded-2xl border border-slate-700 mb-5">
+            <button
+              onClick={() => { setActiveTab('elderly'); setIsStaffRegistering(false); }}
+              className={`py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 ${
+                activeTab === 'elderly'
+                  ? 'bg-blue-600 text-white shadow-md'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
+              }`}
+            >
+              <HeartPulse className="w-4 h-4 shrink-0" />
+              <span className="truncate">1. Patient</span>
+            </button>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div
-                onClick={() => directQuickLogin('elderly')}
-                className="cursor-pointer p-3 rounded-xl bg-slate-800/80 border border-slate-700 hover:border-blue-400 hover:bg-slate-700 transition-all"
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="font-bold text-blue-300">1. Senior Mode</span>
-                  <span className="font-mono text-amber-400 font-bold">1111</span>
-                </div>
-                <p className="text-slate-400 text-[11px]">
-                  Test oversized buttons, 1-tap taken confirmation, audio directions & emergency SOS.
+            <button
+              onClick={() => { setActiveTab('family'); setIsStaffRegistering(false); }}
+              className={`py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 ${
+                activeTab === 'family'
+                  ? 'bg-purple-600 text-white shadow-md'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
+              }`}
+            >
+              <Users className="w-4 h-4 shrink-0" />
+              <span className="truncate">2. Family</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('staff')}
+              className={`py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-1.5 ${
+                activeTab === 'staff'
+                  ? 'bg-emerald-600 text-white shadow-md'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
+              }`}
+            >
+              <Stethoscope className="w-4 h-4 shrink-0" />
+              <span className="truncate">3. Staff</span>
+            </button>
+          </div>
+
+          {/* TAB 1: Elderly Patient Login */}
+          {activeTab === 'elderly' && (
+            <form onSubmit={handleElderlySubmit} className="space-y-4">
+              <div className="p-3.5 rounded-2xl bg-blue-950/40 border border-blue-800/60 mb-3">
+                <h3 className="font-bold text-sm text-white flex items-center gap-2">
+                  <HeartPulse className="w-4 h-4 text-blue-400" />
+                  Elderly Patient Direct Sign-In
+                </h3>
+                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                  Enter Name & Email. Immediately launches the <strong>zero-scroll full-viewport</strong> senior screen with giant 1-tap "Mark as Taken" and "Alert Staff via Email" buttons.
                 </p>
-                <span className="text-[10px] text-blue-400 font-bold mt-2 block hover:underline">Click to test →</span>
               </div>
 
-              <div
-                onClick={() => directQuickLogin('caretaker')}
-                className="cursor-pointer p-3 rounded-xl bg-slate-800/80 border border-slate-700 hover:border-emerald-400 hover:bg-slate-700 transition-all"
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="font-bold text-emerald-300">2. Caretaker</span>
-                  <span className="font-mono text-amber-400 font-bold">2222</span>
-                </div>
-                <p className="text-slate-400 text-[11px]">
-                  Click <strong>"Simulate Missed Dose"</strong> in header to trigger reactive email alerts.
-                </p>
-                <span className="text-[10px] text-emerald-400 font-bold mt-2 block hover:underline">Click to test →</span>
-              </div>
-
-              <div
-                onClick={() => directQuickLogin('family')}
-                className="cursor-pointer p-3 rounded-xl bg-slate-800/80 border border-slate-700 hover:border-purple-400 hover:bg-slate-700 transition-all"
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="font-bold text-purple-300">3. Family View</span>
-                  <span className="font-mono text-amber-400 font-bold">3333</span>
-                </div>
-                <p className="text-slate-400 text-[11px]">
-                  Review weekly adherence history, scheduled clinic consults & care digests.
-                </p>
-                <span className="text-[10px] text-purple-400 font-bold mt-2 block hover:underline">Click to test →</span>
-              </div>
-            </div>
-
-            {/* Note on live customization */}
-            <div className="p-3 rounded-xl bg-blue-950/60 border border-blue-800 text-xs text-slate-300 flex items-start gap-2.5">
-              <Sparkles className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
               <div>
-                <strong className="text-blue-300 font-semibold">Live Customization Note:</strong> Patient details (e.g., Arthur Pendelton), Caretaker names (Sarah Jenkins), Family names (David Pendelton), and <strong>Diagnosed Medical Conditions</strong> can be edited live inside the app via the <strong className="text-white">"Edit Profile & Diagnoses"</strong> top bar button.
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Side: Keypad */}
-        <div className="lg:col-span-5 bg-slate-800/90 border border-slate-700/80 rounded-2xl p-6 sm:p-7 backdrop-blur shadow-2xl flex flex-col items-center">
-          <div className="text-center mb-5">
-            <span className="text-xs uppercase font-bold text-slate-400 tracking-wider">Passcode Verification</span>
-            <h3 className="text-xl font-bold text-white capitalize mt-0.5">
-              {rolesConfig.find(r => r.id === selectedRole)?.label}
-            </h3>
-            <p className="text-xs text-slate-400 mt-1">
-              Clickable demo passcode: <button type="button" onClick={() => directQuickLogin(selectedRole)} className="font-bold text-amber-400 font-mono text-sm underline hover:text-amber-300">{passcodes[selectedRole]} (Click to Auto-Login)</button>
-            </p>
-          </div>
-
-          {/* PIN Dots Display */}
-          <div className={`flex justify-center items-center gap-4 my-3 p-4 rounded-xl bg-slate-900 border border-slate-700 w-full ${isShaking ? 'animate-bounce border-red-500' : ''}`}>
-            {[0, 1, 2, 3].map((idx) => {
-              const hasDigit = pin.length > idx;
-              return (
-                <div
-                  key={idx}
-                  className={`w-6 h-6 rounded-full transition-all duration-200 border-2 flex items-center justify-center ${
-                    hasDigit
-                      ? 'bg-blue-500 border-blue-400 shadow-lg shadow-blue-500/50 scale-110'
-                      : 'border-slate-600 bg-slate-800'
-                  }`}
-                >
-                  {hasDigit && <div className="w-2 h-2 rounded-full bg-white" />}
+                <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                  Patient Full Name
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <input
+                    type="text"
+                    required
+                    value={elderlyName}
+                    onChange={(e) => setElderlyName(e.target.value)}
+                    placeholder="e.g. Arthur Pendelton"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none font-medium"
+                  />
                 </div>
-              );
-            })}
-          </div>
+              </div>
 
-          {/* Error Message */}
-          {errorMsg && (
-            <div className="text-xs text-red-400 flex items-center gap-1.5 mb-3 text-center">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                  Patient Email
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <input
+                    type="email"
+                    required
+                    value={elderlyEmail}
+                    onChange={(e) => setElderlyEmail(e.target.value)}
+                    placeholder="e.g. arthur.pendelton@carenet.org"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none font-medium"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full h-12 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-black text-sm uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 transition-all"
+              >
+                <span>Enter Patient Portal (Zero-Scroll)</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </form>
           )}
 
-          {/* Keypad Grid */}
-          <div className="grid grid-cols-3 gap-3 w-full max-w-[280px]">
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
+          {/* TAB 2: Family Member Login */}
+          {activeTab === 'family' && (
+            <form onSubmit={handleFamilySubmit} className="space-y-4">
+              <div className="p-3.5 rounded-2xl bg-purple-950/40 border border-purple-800/60 mb-3">
+                <h3 className="font-bold text-sm text-white flex items-center gap-2">
+                  <Users className="w-4 h-4 text-purple-400" />
+                  Family Member Oversight Portal
+                </h3>
+                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                  Sign in with Name + Email to monitor real-time adherence scores, doctor notes, and clinical email alert transmissions.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                  Family Member Full Name
+                </label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <input
+                    type="text"
+                    required
+                    value={familyName}
+                    onChange={(e) => setFamilyName(e.target.value)}
+                    placeholder="e.g. David Pendelton"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none font-medium"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                  Family Email Address (Receives Alerts)
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <input
+                    type="email"
+                    required
+                    value={familyEmail}
+                    onChange={(e) => setFamilyEmail(e.target.value)}
+                    placeholder="e.g. david.pendelton@techcorp.io"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none font-medium"
+                  />
+                </div>
+              </div>
+
               <button
-                key={num}
-                type="button"
-                onClick={() => handleKeyPress(num.toString())}
-                className="h-13 rounded-xl bg-slate-700/80 hover:bg-slate-600 active:bg-blue-600 border border-slate-600/80 text-xl font-bold text-white shadow transition-all active:scale-95 flex items-center justify-center py-3"
+                type="submit"
+                className="w-full h-12 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 active:bg-purple-700 text-white font-black text-sm uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 transition-all"
               >
-                {num}
+                <span>Enter Family Oversight Portal</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
-            ))}
+            </form>
+          )}
 
+          {/* TAB 3: Medical Staff / Caretaker Login & STRICTLY MANUAL Registration */}
+          {activeTab === 'staff' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-700 pb-3">
+                <div className="flex items-center gap-2">
+                  <Stethoscope className="w-5 h-5 text-emerald-400" />
+                  <h3 className="font-bold text-base text-white">
+                    {isStaffRegistering ? 'Staff-Only Patient Registration (Manual Entry)' : 'Medical Staff Clinical Login'}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsStaffRegistering(!isStaffRegistering)}
+                  className="text-xs font-bold text-emerald-400 hover:text-emerald-300 underline"
+                >
+                  {isStaffRegistering ? '← Switch to Staff Login' : '+ Register New Patient'}
+                </button>
+              </div>
+
+              {!isStaffRegistering ? (
+                /* Regular Staff Login */
+                <form onSubmit={handleStaffLogin} className="space-y-4">
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Clinical staff sign-in to review adherence logs, manage schedules, and review automated email alerts.
+                  </p>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                      Staff Member Name & Credential
+                    </label>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                      <input
+                        type="text"
+                        required
+                        value={staffName}
+                        onChange={(e) => setStaffName(e.target.value)}
+                        placeholder="e.g. Sarah Jenkins, RN"
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-300 uppercase mb-1">
+                      Staff Clinic / Hospital Email
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                      <input
+                        type="email"
+                        required
+                        value={staffEmail}
+                        onChange={(e) => setStaffEmail(e.target.value)}
+                        placeholder="e.g. sarah.jenkins@massgeneralbrigham.org"
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full h-12 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-sm uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 transition-all"
+                  >
+                    <span>Sign In to Staff Dashboard</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </form>
+              ) : (
+                /* Dedicated Staff-Only Patient Registration Form (STRICTLY MANUAL INPUT) */
+                <form onSubmit={handleStaffRegister} className="space-y-3 bg-slate-900/70 p-4 rounded-2xl border border-slate-700">
+                  <div className="text-xs text-slate-300 mb-1 font-medium">
+                    Manual patient registration. Please enter the patient details, alert recipients, and medical conditions below:
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                        Patient Full Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={regPatientName}
+                        onChange={(e) => setRegPatientName(e.target.value)}
+                        placeholder="e.g. Margaret Holloway"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-medium focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                        Patient Email *
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={regPatientEmail}
+                        onChange={(e) => setRegPatientEmail(e.target.value)}
+                        placeholder="e.g. margaret.holloway@carenet.org"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-medium focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                      Family Member Email (For Alerts) *
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={regFamilyEmail}
+                      onChange={(e) => setRegFamilyEmail(e.target.value)}
+                      placeholder="e.g. thomas.holloway@midwestlaw.com"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-medium focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">
+                      Diagnosed Medical Condition(s) *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={regConditions}
+                      onChange={(e) => setRegConditions(e.target.value)}
+                      placeholder="e.g. Cardiac Arrhythmia, Severe Osteoporosis"
+                      className="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-medium focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider shadow flex items-center justify-center gap-2 transition-colors mt-2"
+                  >
+                    <PlusCircle className="w-4 h-4" />
+                    <span>Complete Intake & Enter Portal</span>
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Right Side: EXCLUSIVE JUDGE MODE & EVALUATOR TOOLBAR */}
+        <div className="lg:col-span-5 bg-gradient-to-br from-slate-800 to-slate-900 border-2 border-amber-500/60 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-700 pb-3">
+            <div className="flex items-center gap-2 text-amber-400 font-bold text-sm">
+              <Gavel className="w-5 h-5 text-amber-400" />
+              <span>Judge & Evaluator Mode</span>
+            </div>
+            <span className="text-[10px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/50 px-2 py-0.5 rounded-full">
+              Testing Suite
+            </span>
+          </div>
+
+          <p className="text-xs text-slate-300 leading-relaxed">
+            Per competition rules, random case generation is restricted exclusively to Judge Mode. Evaluators can launch instant views and generate globally diverse cases:
+          </p>
+
+          {/* Launch Judge Mode Direct Role Buttons */}
+          <div className="space-y-2">
             <button
-              type="button"
-              onClick={handleClear}
-              className="h-13 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-300 transition-all flex items-center justify-center py-3"
+              onClick={() => launchJudgeMode('elderly')}
+              className="w-full p-3 rounded-xl bg-blue-900/40 hover:bg-blue-800/60 border border-blue-600/80 text-left transition-all flex items-center justify-between group"
             >
-              Clear
+              <div>
+                <div className="font-bold text-xs text-blue-300 flex items-center gap-1.5">
+                  <HeartPulse className="w-4 h-4 text-blue-400" />
+                  <span>Launch Judge Mode: Elderly Interface</span>
+                </div>
+                <div className="text-[11px] text-slate-400 mt-0.5">
+                  100vw × 100vh full-viewport zero-scroll layout
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-blue-400 group-hover:translate-x-1 transition-transform" />
             </button>
 
             <button
-              type="button"
-              onClick={() => handleKeyPress('0')}
-              className="h-13 rounded-xl bg-slate-700/80 hover:bg-slate-600 active:bg-blue-600 border border-slate-600/80 text-xl font-bold text-white shadow transition-all active:scale-95 flex items-center justify-center py-3"
+              onClick={() => launchJudgeMode('caretaker')}
+              className="w-full p-3 rounded-xl bg-emerald-900/40 hover:bg-emerald-800/60 border border-emerald-600/80 text-left transition-all flex items-center justify-between group"
             >
-              0
+              <div>
+                <div className="font-bold text-xs text-emerald-300 flex items-center gap-1.5">
+                  <Stethoscope className="w-4 h-4 text-emerald-400" />
+                  <span>Launch Judge Mode: Staff Dashboard</span>
+                </div>
+                <div className="text-[11px] text-slate-400 mt-0.5">
+                  Clinical schedules, adherence & email outbox
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-emerald-400 group-hover:translate-x-1 transition-transform" />
             </button>
 
             <button
-              type="button"
-              onClick={handleDelete}
-              className="h-13 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-slate-300 transition-all flex items-center justify-center py-3"
+              onClick={() => launchJudgeMode('family')}
+              className="w-full p-3 rounded-xl bg-purple-900/40 hover:bg-purple-800/60 border border-purple-600/80 text-left transition-all flex items-center justify-between group"
             >
-              ⌫ Del
+              <div>
+                <div className="font-bold text-xs text-purple-300 flex items-center gap-1.5">
+                  <Users className="w-4 h-4 text-purple-400" />
+                  <span>Launch Judge Mode: Family View</span>
+                </div>
+                <div className="text-[11px] text-slate-400 mt-0.5">
+                  Remote weekly adherence digests & alerts
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-purple-400 group-hover:translate-x-1 transition-transform" />
             </button>
           </div>
 
-          {/* 1-Click Demo Login shortcut */}
-          <button
-            type="button"
-            onClick={() => directQuickLogin(selectedRole)}
-            className="mt-5 w-full py-2.5 rounded-xl bg-blue-600/80 hover:bg-blue-600 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-sm"
-          >
-            <span>One-Click Login as {rolesConfig.find(r => r.id === selectedRole)?.label}</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+          {/* Random Case Generator EXCLUSIVELY for Judges */}
+          <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-amber-500/40 space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-amber-300 flex items-center gap-1.5">
+                <Dices className="w-4 h-4 text-amber-400" />
+                <span>Global Clinical Case Generator</span>
+              </span>
+              <span className="text-[10px] text-slate-400 font-mono">4 Global Profiles</span>
+            </div>
+
+            <p className="text-[11px] text-slate-300 leading-snug">
+              Instantly populates diverse test cases across <strong>Indian</strong> (Ramesh Iyer), <strong>Western</strong> (Arthur Pendelton), <strong>East Asian</strong> (Mei-Ling Zhou), and <strong>Hispanic</strong> (Elena Rodriguez) backgrounds:
+            </p>
+
+            <button
+              type="button"
+              onClick={() => generateNewRandomJudgeCase()}
+              className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition-all active:scale-95"
+            >
+              <Dices className="w-4 h-4 text-slate-950" />
+              <span>Generate New Random Case</span>
+            </button>
+
+            <div className="text-[10px] text-center text-slate-400 pt-1">
+              Active Case: <strong className="text-white">{patient.name}</strong> ({patient.conditions.join(', ')})
+            </div>
+          </div>
         </div>
       </div>
     </div>

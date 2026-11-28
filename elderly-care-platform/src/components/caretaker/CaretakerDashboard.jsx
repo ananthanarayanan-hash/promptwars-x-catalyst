@@ -15,62 +15,65 @@ import {
   HeartPulse,
   Stethoscope,
   Users,
-  ShieldAlert,
-  ChevronRight,
+  Dices,
+  PlusCircle,
   Menu,
   X
 } from 'lucide-react';
 
 export default function CaretakerDashboard() {
-  const { currentRole, setCurrentRole, patient, emailOutbox, setIsOutboxOpen } = useApp();
-  const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'medications' | 'appointments' | 'insights' | 'settings'
+  const {
+    currentUser,
+    isJudgeMode,
+    generateNewRandomJudgeCase,
+    patient,
+    emailOutbox,
+    setIsOutboxOpen
+  } = useApp();
+
+  const [activeTab, setActiveTab] = useState('overview');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+
+  const isStaff = currentUser?.role === 'caretaker';
 
   const navItems = [
     { id: 'overview', label: 'Overview & Adherence', icon: LayoutDashboard },
     { id: 'medications', label: 'Medication Manager', icon: Pill },
     { id: 'appointments', label: 'Doctor Appointments', icon: Calendar },
     { id: 'insights', label: 'AI Routine & Drug Advisor', icon: Sparkles, badge: 'Smart' },
-    { id: 'settings', label: 'Profile & Passcodes', icon: Settings }
+    { id: 'settings', label: isStaff ? 'Intake & Patient Profile' : 'Patient Profile', icon: Settings }
   ];
 
-  const isFamily = currentRole === 'family';
-
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row text-slate-900">
+    <div className="h-[calc(100vh-4rem)] sm:h-[calc(100vh-4.5rem)] w-full overflow-hidden bg-slate-50 flex flex-col md:flex-row text-slate-900">
       {/* Mobile Sidebar Toggle Header */}
-      <div className="md:hidden bg-slate-900 text-white p-4 flex items-center justify-between border-b border-slate-800">
+      <div className="md:hidden bg-slate-900 text-white p-3 flex items-center justify-between border-b border-slate-800 shrink-0">
         <div className="flex items-center gap-2">
-          {isFamily ? <Users className="w-5 h-5 text-purple-400" /> : <Stethoscope className="w-5 h-5 text-emerald-400" />}
-          <span className="font-bold text-sm">
-            {isFamily ? 'Family Member Portal' : 'Primary Caretaker Dashboard'}
+          {isStaff ? <Stethoscope className="w-4 h-4 text-emerald-400" /> : <Users className="w-4 h-4 text-purple-400" />}
+          <span className="font-bold text-xs">
+            {isStaff ? 'Clinical Staff In-Charge' : 'Family Member Monitor'}
           </span>
         </div>
         <button
           onClick={() => setIsMobileSidebarOpen(!isMobileSidebarOpen)}
           className="p-1.5 rounded-lg bg-slate-800 text-slate-300"
         >
-          {isMobileSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          {isMobileSidebarOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
         </button>
       </div>
 
       {/* Sidebar Navigation */}
-      <aside className={`fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 border-r border-slate-800 p-4 flex flex-col justify-between transform transition-transform duration-200 md:static md:translate-x-0 ${
+      <aside className={`fixed inset-y-0 left-0 z-40 w-64 bg-slate-900 border-r border-slate-800 p-4 flex flex-col justify-between transform transition-transform duration-200 md:static md:translate-x-0 shrink-0 ${
         isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
       }`}>
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/* Patient Quick Info Card */}
-          <div className="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/80">
+          <div className="p-3.5 rounded-2xl bg-slate-800/80 border border-slate-700/80">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Monitoring Patient</span>
-            <div className="font-bold text-base text-white mt-0.5">{patient.name}</div>
-            <div className="text-xs text-slate-400">Age {patient.age} • {patient.location ? patient.location.split(',')[1] || 'Outpatient' : 'Outpatient'}</div>
-            <div className="mt-2 pt-2 border-t border-slate-700/60 flex items-center justify-between text-[11px]">
-              <span className="text-slate-400">Active View:</span>
-              <span className={`font-bold px-2 py-0.5 rounded-md ${
-                isFamily ? 'bg-purple-900/60 text-purple-300 border border-purple-700' : 'bg-emerald-900/60 text-emerald-300 border border-emerald-700'
-              }`}>
-                {isFamily ? `${patient.emergencyContacts[1]?.name || 'Family'}` : `${patient.emergencyContacts[0]?.name || 'Caretaker'}`}
-              </span>
+            <div className="font-bold text-sm text-white mt-0.5">{patient.name}</div>
+            <div className="text-xs text-slate-400">Age {patient.age} • {patient.gender}</div>
+            <div className="mt-2 pt-2 border-t border-slate-700/60 text-[11px] text-blue-300 font-semibold truncate">
+              {patient.conditions.join(', ')}
             </div>
           </div>
 
@@ -86,19 +89,19 @@ export default function CaretakerDashboard() {
                     setActiveTab(item.id);
                     setIsMobileSidebarOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl font-bold text-sm transition-all ${
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-bold text-xs transition-all ${
                     isActive
                       ? 'bg-blue-600 text-white shadow-md'
                       : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                   }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <Icon className="w-5 h-5 shrink-0" />
+                  <div className="flex items-center gap-2.5">
+                    <Icon className="w-4 h-4 shrink-0" />
                     <span>{item.label}</span>
                   </div>
 
                   {item.badge && (
-                    <span className="text-[10px] uppercase font-black px-1.5 py-0.5 rounded-md bg-indigo-500/30 text-indigo-300 border border-indigo-400/30">
+                    <span className="text-[9px] uppercase font-black px-1.5 py-0.5 rounded-md bg-indigo-500/30 text-indigo-300 border border-indigo-400/30">
                       {item.badge}
                     </span>
                   )}
@@ -110,9 +113,21 @@ export default function CaretakerDashboard() {
 
         {/* Sidebar Bottom Actions */}
         <div className="space-y-2 pt-4 border-t border-slate-800">
+          {/* Judge Mode Only: Random Case Generator */}
+          {isJudgeMode && (
+            <button
+              onClick={() => generateNewRandomJudgeCase()}
+              className="w-full py-2.5 px-3 rounded-xl bg-amber-600/30 hover:bg-amber-600 text-amber-200 hover:text-slate-950 border border-amber-500/50 text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-sm"
+              title="Exclusively for Judge Mode: Cycle Global Cases"
+            >
+              <Dices className="w-4 h-4" />
+              <span>Generate New Case (Judge)</span>
+            </button>
+          )}
+
           <button
             onClick={() => setIsOutboxOpen(true)}
-            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition-colors"
+            className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition-colors"
           >
             <div className="flex items-center gap-2">
               <Mail className="w-4 h-4 text-blue-400" />
@@ -122,19 +137,11 @@ export default function CaretakerDashboard() {
               {emailOutbox.length}
             </span>
           </button>
-
-          <button
-            onClick={() => setCurrentRole('elderly')}
-            className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white text-xs font-bold transition-all border border-blue-500/30"
-          >
-            <HeartPulse className="w-4 h-4" />
-            <span>Switch to Senior Mode</span>
-          </button>
         </div>
       </aside>
 
       {/* Main Content Pane */}
-      <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto max-w-7xl">
+      <main className="flex-1 p-3 sm:p-5 lg:p-6 overflow-y-auto">
         {activeTab === 'overview' && <OverviewTab setActiveTab={setActiveTab} />}
         {activeTab === 'medications' && <MedicationsTab />}
         {activeTab === 'appointments' && <AppointmentsTab />}
